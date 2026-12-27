@@ -12,7 +12,7 @@ steps:
     with:
       server: https://my.example
       client-id: your-client-id
-  - uses: mycroblog/script-action@v0.4
+  - uses: mycroblog/script-action@v0.5
     env:
       TITLE: ${{ github.event.release.name }}
     with:
