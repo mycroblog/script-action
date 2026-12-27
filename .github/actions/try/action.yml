@@ -1,0 +1,32 @@
+name: try
+description: Run the action against the released server of the version the action has
+runs:
+  using: composite
+  steps:
+    - id: server
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        version=$(node -p 'require("./package.json").version')
+        mkdir "$RUNNER_TEMP/my"
+        gh release download "v$version" --repo mycroblog/my --pattern "my_v${version}_linux_amd64.tar.gz" --output - |
+          tar -xz -C "$RUNNER_TEMP/my"
+        node scripts/start-server.mjs "$RUNNER_TEMP/my/my" "$RUNNER_TEMP/server"
+    - id: post
+      uses: ./
+      env:
+        TITLE: "Quotes \" and ` and ${x}"
+      with:
+        server: ${{ steps.server.outputs.server }}
+        access-token: ${{ steps.server.outputs.access-token }}
+        script: |
+          const { data } = await my.POST("/statuses", {
+            body: { text: process.env.TITLE, visibility: "public" },
+          });
+          const { data: read } = await my.GET("/statuses/{id}", { params: { path: { id: data.id } } });
+          return { same: read.id === data.id };
+    - shell: bash
+      env:
+        RESULT: ${{ steps.post.outputs.result }}
+      run: test "$RESULT" = '{"same":true}'

@@ -1,0 +1,22 @@
+name: mycroblog script
+description: Run JavaScript with a client of a mycroblog server's API
+author: The mycroblog/script-action contributors
+branding:
+  icon: code
+  color: red
+inputs:
+  server:
+    description: The address of the server, such as https://my.example
+    required: true
+  access-token:
+    description: An access token of the server, such as the output of mycroblog/auth-action
+    required: true
+  script:
+    description: The body of an async function that has `my`, a client of the API, `mykit`, the library it comes from, and `require`
+    required: true
+outputs:
+  result:
+    description: What the script returns, as JSON
+runs:
+  using: node24
+  main: dist/main.mjs

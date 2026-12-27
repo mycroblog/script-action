@@ -1,0 +1,17 @@
+{
+  "name": "script-action",
+  "private": true,
+  "version": "0.4.7",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.mjs --bundle --platform=node --format=esm --target=node24 --legal-comments=inline --outfile=dist/main.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@mycroblog/mykit": "0.4.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
