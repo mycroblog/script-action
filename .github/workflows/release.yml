@@ -1,0 +1,65 @@
+name: release
+# Releases the action with each new version of @mycroblog/mykit, under the same version. It looks for one every hour, so
+# that mycroblog/my, which publishes mykit, needs no credential of this repository.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: mykit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(npm view @mycroblog/mykit version)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" --silent 2>/dev/null; then
+            echo "v$version is released."
+          else
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.mykit.outputs.version != ''
+        env:
+          VERSION: ${{ steps.mykit.outputs.version }}
+        run: |
+          npm install --ignore-scripts --save-exact "@mycroblog/mykit@$VERSION"
+          npm version --no-git-tag-version --allow-same-version "$VERSION"
+          npm audit signatures
+          npm run build
+          sed -i "s#script-action@v[0-9.]*#script-action@v${VERSION%.*}#" README.md
+          npm test
+      - if: steps.mykit.outputs.version != ''
+        uses: ./.github/actions/try
+      - if: steps.mykit.outputs.version != ''
+        env:
+          VERSION: ${{ steps.mykit.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          git add README.md package.json package-lock.json dist
+          git diff --cached --quiet || git commit -m "chore: release v$VERSION"
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:main "v$VERSION"
+          gh release create "v$VERSION" --verify-tag \
+            --notes "@mycroblog/mykit $VERSION, for the server of [my v$VERSION](https://github.com/mycroblog/my/releases/tag/v$VERSION)."
+          # The tag of the minor version follows its latest patch.
+          git tag -f "v${VERSION%.*}"
+          git push -f origin "refs/tags/v${VERSION%.*}"
